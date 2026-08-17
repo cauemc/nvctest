@@ -1,0 +1,387 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Monitor de Glicemia e IOB - Nathan</title>
+    <!-- Font Awesome para ícones -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        :root {
+            --bg-color: #0f172a;
+            --card-bg: rgba(30, 41, 59, 0.7);
+            --card-border: rgba(255, 255, 255, 0.1);
+            --text-main: #f8fafc;
+            --text-muted: #94a3b8;
+            --color-in-range: #10b981;
+            --color-low: #ef4444;
+            --color-high: #f59e0b;
+            --color-urgent-low: #991b1b;
+            --color-urgent-high: #b45309;
+            --status-color: var(--color-in-range);
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-main);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+            overflow-x: hidden;
+            background: radial-gradient(circle at center, #1e293b 0%, #0f172a 100%);
+        }
+
+        .container {
+            width: 100%;
+            max-width: 480px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        .card {
+            background: var(--card-bg);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid var(--card-border);
+            border-radius: 28px;
+            padding: 32px 24px;
+            width: 100%;
+            text-align: center;
+            box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.5);
+            position: relative;
+        }
+
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 24px;
+            padding-bottom: 12px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+        }
+
+        .patient-name {
+            font-size: 1.1rem;
+            font-weight: 600;
+            color: var(--text-main);
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .patient-name i {
+            color: var(--status-color);
+            transition: color 0.3s;
+        }
+
+        .status-badge {
+            font-size: 0.75rem;
+            padding: 4px 10px;
+            border-radius: 20px;
+            font-weight: 600;
+            text-transform: uppercase;
+            background: rgba(255, 255, 255, 0.1);
+            color: var(--text-muted);
+        }
+
+        /* Display Central */
+        .glucose-display {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 12px;
+            margin: 15px 0;
+        }
+
+        .glucose-value {
+            font-size: 5.5rem;
+            font-weight: 800;
+            line-height: 1;
+            color: var(--status-color);
+            transition: color 0.5s ease;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .glucose-meta {
+            display: flex;
+            flex-direction: column;
+            align-items: flex-start;
+        }
+
+        .direction-arrow {
+            font-size: 3rem;
+            color: var(--status-color);
+            line-height: 1;
+            transition: color 0.5s ease;
+        }
+
+        .unit {
+            font-size: 0.9rem;
+            font-weight: 600;
+            color: var(--text-muted);
+            margin-top: 4px;
+        }
+
+        /* Grade de Métricas (Delta, IOB, Tempo) */
+        .metrics-row {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 8px;
+            margin-top: 20px;
+            padding: 14px 8px;
+            background: rgba(0, 0, 0, 0.2);
+            border-radius: 16px;
+        }
+
+        .metric {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        .metric-label {
+            font-size: 0.7rem;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            margin-bottom: 4px;
+        }
+
+        .metric-value {
+            font-size: 1.05rem;
+            font-weight: 700;
+        }
+
+        /* Barra de Progresso */
+        .refresh-bar-container {
+            width: 100%;
+            height: 4px;
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 2px;
+            margin-top: 25px;
+            overflow: hidden;
+        }
+
+        .refresh-bar {
+            height: 100%;
+            width: 100%;
+            background: var(--status-color);
+            transition: width 1s linear, background-color 0.5s;
+        }
+
+        .footer-info {
+            display: flex;
+            justify-content: space-between;
+            width: 100%;
+            margin-top: 8px;
+            font-size: 0.75rem;
+            color: var(--text-muted);
+        }
+
+        .error-message {
+            display: none;
+            background: rgba(239, 68, 68, 0.2);
+            border: 1px solid rgba(239, 68, 68, 0.4);
+            color: #fca5a5;
+            padding: 10px;
+            border-radius: 12px;
+            font-size: 0.85rem;
+            margin-bottom: 15px;
+        }
+
+        @media (max-width: 400px) {
+            .glucose-value { font-size: 4.5rem; }
+            .direction-arrow { font-size: 2.5rem; }
+            .metric-value { font-size: 0.95rem; }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <div class="card">
+            <div id="error-box" class="error-message">
+                <i class="fa-solid fa-triangle-exclamation"></i> <span id="error-text">Erro de conexão</span>
+            </div>
+
+            <div class="header">
+                <div class="patient-name">
+                    <i class="fa-solid fa-heart-pulse"></i> Nathan
+                </div>
+                <div id="range-status" class="status-badge">Carregando...</div>
+            </div>
+
+            <div class="glucose-display">
+                <div id="glucose-val" class="glucose-value">--</div>
+                <div class="glucose-meta">
+                    <div id="arrow-icon" class="direction-arrow"><i class="fa-solid fa-minus"></i></div>
+                    <div class="unit">mg/dL</div>
+                </div>
+            </div>
+
+            <div class="metrics-row">
+                <div class="metric">
+                    <span class="metric-label">Variação</span>
+                    <span id="delta-val" class="metric-value">--</span>
+                </div>
+                <div class="metric">
+                    <span class="metric-label">Insulina Ativa</span>
+                    <span id="iob-val" class="metric-value">-- U</span>
+                </div>
+                <div class="metric">
+                    <span class="metric-label">Leitura</span>
+                    <span id="time-val" class="metric-value">--</span>
+                </div>
+            </div>
+
+            <div class="refresh-bar-container">
+                <div id="progress-bar" class="refresh-bar"></div>
+            </div>
+
+            <div class="footer-info">
+                <span>Atualização: 5 min</span>
+                <span id="next-update-time">Próxima em 05:00</span>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const NIGHTSCOUT_URL = "https://nathan.ns.nightscout4u.com";
+        const API_SECRET = "05e6dcf0212072a0cfcf7989f702b52a24";
+        const REFRESH_INTERVAL_SEC = 300; // 5 minutos
+
+        let secondsRemaining = REFRESH_INTERVAL_SEC;
+
+        const directionMap = {
+            'DoubleUp': { icon: 'fa-solid fa-angles-up' },
+            'SingleUp': { icon: 'fa-solid fa-arrow-up' },
+            'FortyFiveUp': { icon: 'fa-solid fa-arrow-up-long', style: 'transform: rotate(45deg);' },
+            'Flat': { icon: 'fa-solid fa-arrow-right' },
+            'FortyFiveDown': { icon: 'fa-solid fa-arrow-down-long', style: 'transform: rotate(-45deg);' },
+            'SingleDown': { icon: 'fa-solid fa-arrow-down' },
+            'DoubleDown': { icon: 'fa-solid fa-angles-down' }
+        };
+
+        async function sha1(str) {
+            const buffer = new TextEncoder().encode(str);
+            const digest = await crypto.subtle.digest('SHA-1', buffer);
+            return Array.from(new Uint8Array(digest)).map(x => x.toString(16).padStart(2, '0')).join('');
+        }
+
+        async function fetchNightscoutData() {
+            try {
+                const hashedSecret = await sha1(API_SECRET);
+                const headers = { 'api-secret': hashedSecret, 'Accept': 'application/json' };
+
+                // Requisita Glicemia e Status/IOB em paralelo
+                const [sgvResponse, statusResponse] = await Promise.all([
+                    fetch(`${NIGHTSCOUT_URL}/api/v1/entries/sgv.json?count=2`, { headers }),
+                    fetch(`${NIGHTSCOUT_URL}/api/v1/devicestatus.json?count=1`, { headers })
+                ]);
+
+                if (!sgvResponse.ok) throw new Error(`HTTP ${sgvResponse.status}`);
+
+                const sgvData = await sgvResponse.json();
+                const statusData = statusResponse.ok ? await statusResponse.json() : null;
+
+                if (!sgvData || sgvData.length === 0) throw new Error("Sem dados recebidos.");
+
+                document.getElementById('error-box').style.display = 'none';
+                updateUI(sgvData, statusData);
+                resetTimer();
+
+            } catch (err) {
+                console.error("Erro ao carregar dados:", err);
+                document.getElementById('error-text').innerText = "Erro ao conectar ao Nightscout.";
+                document.getElementById('error-box').style.display = 'block';
+            }
+        }
+
+        function updateUI(entries, statusList) {
+            const current = entries[0];
+            const previous = entries.length > 1 ? entries[1] : null;
+            const sgv = current.sgv;
+
+            // 1. Glicemia
+            document.getElementById('glucose-val').innerText = sgv;
+
+            // 2. Cores e Alvo
+            let statusColor = 'var(--color-in-range)';
+            let statusText = 'No Alvo';
+
+            if (sgv <= 55) { statusColor = 'var(--color-urgent-low)'; statusText = 'Urgente Baixa'; }
+            else if (sgv < 70) { statusColor = 'var(--color-low)'; statusText = 'Baixa'; }
+            else if (sgv > 250) { statusColor = 'var(--color-urgent-high)'; statusText = 'Urgente Alta'; }
+            else if (sgv > 180) { statusColor = 'var(--color-high)'; statusText = 'Alta'; }
+
+            document.documentElement.style.setProperty('--status-color', statusColor);
+            document.getElementById('range-status').innerText = statusText;
+            document.getElementById('range-status').style.backgroundColor = statusColor;
+            document.getElementById('range-status').style.color = '#fff';
+
+            // 3. Seta
+            const dirInfo = directionMap[current.direction] || { icon: 'fa-solid fa-minus' };
+            document.getElementById('arrow-icon').innerHTML = `<i class="${dirInfo.icon}" style="${dirInfo.style || ''}"></i>`;
+
+            // 4. Delta
+            if (previous) {
+                const delta = sgv - previous.sgv;
+                document.getElementById('delta-val').innerText = `${delta >= 0 ? '+' : ''}${delta} mg/dL`;
+            } else {
+                document.getElementById('delta-val').innerText = `--`;
+            }
+
+            // 5. Insulina Ativa (IOB)
+            let iobValue = "N/A";
+            if (statusList && statusList.length > 0) {
+                const status = statusList[0];
+                if (status.iob && typeof status.iob.iob !== 'undefined') {
+                    iobValue = `${status.iob.iob.toFixed(1)} U`;
+                } else if (status.pump && status.pump.iob && typeof status.pump.iob.iob !== 'undefined') {
+                    iobValue = `${status.pump.iob.iob.toFixed(1)} U`;
+                }
+            }
+            document.getElementById('iob-val').innerText = iobValue;
+
+            // 6. Tempo decorrido
+            const diffMinutes = Math.floor((new Date().getTime() - current.date) / 60000);
+            document.getElementById('time-val').innerText = diffMinutes < 1 ? "Agora" : `Há ${diffMinutes}m`;
+        }
+
+        function resetTimer() {
+            secondsRemaining = REFRESH_INTERVAL_SEC;
+            updateTimerDisplay();
+        }
+
+        function updateTimerDisplay() {
+            const min = String(Math.floor(secondsRemaining / 60)).padStart(2, '0');
+            const sec = String(secondsRemaining % 60).padStart(2, '0');
+            document.getElementById('next-update-time').innerText = `Próxima em ${min}:${sec}`;
+            document.getElementById('progress-bar').style.width = `${(secondsRemaining / REFRESH_INTERVAL_SEC) * 100}%`;
+        }
+
+        setInterval(() => {
+            if (secondsRemaining > 0) {
+                secondsRemaining--;
+                updateTimerDisplay();
+            } else {
+                fetchNightscoutData();
+            }
+        }, 1000);
+
+        // Chamada inicial
+        fetchNightscoutData();
+    </script>
+</body>
+</html>
